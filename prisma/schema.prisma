@@ -1,0 +1,36 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum AssetClass {
+  STOCK
+  FUND
+  MINERAL
+  BOND
+  CRYPTO
+}
+
+model Holding {
+  id         String     @id @default(cuid())
+  assetClass AssetClass
+  symbol     String
+  name       String
+  quantity   Float
+  avgCost    Float
+  currency   String     @default("USD")
+  note       String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([assetClass])
+}
