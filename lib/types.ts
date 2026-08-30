@@ -9,8 +9,32 @@ export type Holding = {
   avgCost: number;
   currency: string;
   note: string | null;
+  realizedPl: number;
   createdAt: string;
   updatedAt: string;
+};
+
+export type TransactionType = "BUY" | "SELL";
+
+export type PortfolioSnapshot = {
+  id: string;
+  date: string;
+  currency: string;
+  totalValue: number;
+  totalCost: number;
+  totalPl: number;
+  createdAt: string;
+};
+
+export type Transaction = {
+  id: string;
+  holdingId: string;
+  type: TransactionType;
+  quantity: number;
+  price: number;
+  date: string;
+  note: string | null;
+  createdAt: string;
 };
 
 export type PriceQuote = {

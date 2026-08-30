@@ -4,6 +4,15 @@ import { isAssetClass } from "@/lib/assetClasses";
 
 type Params = { params: Promise<{ id: string }> };
 
+export async function GET(_req: NextRequest, { params }: Params) {
+  const { id } = await params;
+  const holding = await prisma.holding.findUnique({ where: { id } });
+  if (!holding) {
+    return NextResponse.json({ error: "ไม่พบรายการนี้" }, { status: 404 });
+  }
+  return NextResponse.json(holding);
+}
+
 export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const body = await req.json();

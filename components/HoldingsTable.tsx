@@ -7,6 +7,53 @@ import { AssetClassBadge } from "@/components/AssetClassBadge";
 import { formatMoney, formatNumber, formatPercent, formatTime } from "@/lib/format";
 import { ASSET_CLASSES, ASSET_CLASS_LABELS, type AssetClass } from "@/lib/assetClasses";
 
+type SortKey = "name" | "quantity" | "avgCost" | "price" | "marketValue" | "pl";
+
+const SORT_ACCESSORS: Record<SortKey, (h: EnrichedHolding) => number | string> = {
+  name: (h) => h.name.toLowerCase(),
+  quantity: (h) => h.quantity,
+  avgCost: (h) => h.avgCost,
+  price: (h) => h.price ?? -Infinity,
+  marketValue: (h) => h.marketValue ?? -Infinity,
+  pl: (h) => h.pl ?? -Infinity,
+};
+
+function compareBy(a: EnrichedHolding, b: EnrichedHolding, key: SortKey): number {
+  const av = SORT_ACCESSORS[key](a);
+  const bv = SORT_ACCESSORS[key](b);
+  if (typeof av === "string" || typeof bv === "string") {
+    return String(av).localeCompare(String(bv));
+  }
+  return av - bv;
+}
+
+function SortableHeader({
+  label,
+  sortKey,
+  activeKey,
+  dir,
+  onClick,
+}: {
+  label: string;
+  sortKey: SortKey;
+  activeKey: SortKey;
+  dir: 1 | -1;
+  onClick: (key: SortKey) => void;
+}) {
+  const active = sortKey === activeKey;
+  return (
+    <th className="px-3 py-2 font-medium">
+      <button
+        onClick={() => onClick(sortKey)}
+        className="flex items-center gap-1 hover:text-black dark:hover:text-white"
+      >
+        {label}
+        {active && <span className="text-[10px]">{dir === 1 ? "▲" : "▼"}</span>}
+      </button>
+    </th>
+  );
+}
+
 export function HoldingsTable({
   holdings,
   onDelete,
@@ -16,8 +63,16 @@ export function HoldingsTable({
 }) {
   const [filter, setFilter] = useState<AssetClass | "ALL">("ALL");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
 
   const filtered = filter === "ALL" ? holdings : holdings.filter((h) => h.assetClass === filter);
+  const sorted = [...filtered].sort((a, b) => sort.dir * compareBy(a, b, sort.key));
+
+  function toggleSort(key: SortKey) {
+    setSort((prev) =>
+      prev.key === key ? { key, dir: prev.dir === 1 ? -1 : 1 } : { key, dir: 1 }
+    );
+  }
 
   async function handleDelete(id: string, name: string) {
     if (!confirm(`ลบ ${name} ออกจากพอร์ตหรือไม่?`)) return;
@@ -70,18 +125,18 @@ export function HoldingsTable({
           <table className="w-full min-w-[820px] text-sm">
             <thead className="bg-black/[.03] text-left text-black/60 dark:bg-white/[.05] dark:text-white/60">
               <tr>
-                <th className="px-3 py-2 font-medium">สินทรัพย์</th>
-                <th className="px-3 py-2 font-medium">จำนวน</th>
-                <th className="px-3 py-2 font-medium">ต้นทุนเฉลี่ย</th>
-                <th className="px-3 py-2 font-medium">ราคาปัจจุบัน</th>
-                <th className="px-3 py-2 font-medium">มูลค่า</th>
-                <th className="px-3 py-2 font-medium">กำไร/ขาดทุน</th>
+                <SortableHeader label="สินทรัพย์" sortKey="name" activeKey={sort.key} dir={sort.dir} onClick={toggleSort} />
+                <SortableHeader label="จำนวน" sortKey="quantity" activeKey={sort.key} dir={sort.dir} onClick={toggleSort} />
+                <SortableHeader label="ต้นทุนเฉลี่ย" sortKey="avgCost" activeKey={sort.key} dir={sort.dir} onClick={toggleSort} />
+                <SortableHeader label="ราคาปัจจุบัน" sortKey="price" activeKey={sort.key} dir={sort.dir} onClick={toggleSort} />
+                <SortableHeader label="มูลค่า" sortKey="marketValue" activeKey={sort.key} dir={sort.dir} onClick={toggleSort} />
+                <SortableHeader label="กำไร/ขาดทุน" sortKey="pl" activeKey={sort.key} dir={sort.dir} onClick={toggleSort} />
                 <th className="px-3 py-2 font-medium">อัปเดต</th>
                 <th className="px-3 py-2 font-medium"></th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((h) => {
+              {sorted.map((h) => {
                 const plTone =
                   h.pl === null
                     ? ""
@@ -136,6 +191,12 @@ export function HoldingsTable({
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex gap-2">
+                        <Link
+                          href={`/holdings/${h.id}/transactions`}
+                          className="rounded-md border border-black/10 px-2 py-1 text-xs hover:bg-black/[.04] dark:border-white/10 dark:hover:bg-white/[.06]"
+                        >
+                          ธุรกรรม
+                        </Link>
                         <Link
                           href={`/holdings/${h.id}/edit`}
                           className="rounded-md border border-black/10 px-2 py-1 text-xs hover:bg-black/[.04] dark:border-white/10 dark:hover:bg-white/[.06]"

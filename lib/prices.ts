@@ -1,3 +1,5 @@
+import { cached } from "@/lib/cache";
+
 export type PriceQuote = {
   symbol: string;
   price: number | null;
@@ -15,7 +17,16 @@ const FETCH_HEADERS = {
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
 };
 
+// Slightly under the client's 15s poll interval so repeated requests
+// (multiple tabs, quick refresh clicks) reuse the same upstream fetch
+// instead of hammering Yahoo/CoinGecko and risking a rate limit.
+const QUOTE_CACHE_TTL_MS = 12000;
+
 async function fetchYahooQuote(symbol: string): Promise<PriceQuote> {
+  return cached(`yahoo:${symbol}`, QUOTE_CACHE_TTL_MS, () => fetchYahooQuoteUncached(symbol));
+}
+
+async function fetchYahooQuoteUncached(symbol: string): Promise<PriceQuote> {
   try {
     const res = await fetch(
       `${YAHOO_CHART_URL}${encodeURIComponent(symbol)}?interval=1d&range=1d`,
@@ -60,6 +71,14 @@ async function fetchYahooQuote(symbol: string): Promise<PriceQuote> {
 
 async function fetchCoinGeckoQuotes(ids: string[]): Promise<PriceQuote[]> {
   if (ids.length === 0) return [];
+  return cached(
+    `coingecko:${[...ids].sort().join(",")}`,
+    QUOTE_CACHE_TTL_MS,
+    () => fetchCoinGeckoQuotesUncached(ids)
+  );
+}
+
+async function fetchCoinGeckoQuotesUncached(ids: string[]): Promise<PriceQuote[]> {
   try {
     const url = `${COINGECKO_PRICE_URL}?ids=${encodeURIComponent(
       ids.join(",")

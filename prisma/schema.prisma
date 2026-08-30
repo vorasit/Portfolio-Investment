@@ -20,17 +20,50 @@ enum AssetClass {
   CRYPTO
 }
 
+enum TransactionType {
+  BUY
+  SELL
+}
+
 model Holding {
-  id         String     @id @default(cuid())
-  assetClass AssetClass
-  symbol     String
-  name       String
-  quantity   Float
-  avgCost    Float
-  currency   String     @default("USD")
-  note       String?
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  id           String        @id @default(cuid())
+  assetClass   AssetClass
+  symbol       String
+  name         String
+  quantity     Float
+  avgCost      Float
+  currency     String        @default("USD")
+  note         String?
+  realizedPl   Float         @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
 
   @@index([assetClass])
+}
+
+model Transaction {
+  id        String          @id @default(cuid())
+  holdingId String
+  holding   Holding         @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+  type      TransactionType
+  quantity  Float
+  price     Float
+  date      DateTime        @default(now())
+  note      String?
+  createdAt DateTime        @default(now())
+
+  @@index([holdingId])
+}
+
+model PortfolioSnapshot {
+  id         String   @id @default(cuid())
+  date       String
+  currency   String
+  totalValue Float
+  totalCost  Float
+  totalPl    Float
+  createdAt  DateTime @default(now())
+
+  @@unique([date, currency])
 }
