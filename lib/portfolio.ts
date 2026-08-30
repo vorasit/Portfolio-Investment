@@ -1,4 +1,5 @@
 import type { Holding, PriceQuote } from "@/lib/types";
+import { convert, type FxRates } from "@/lib/fx";
 
 export type EnrichedHolding = Holding & {
   quote: PriceQuote | undefined;
@@ -59,4 +60,47 @@ export function groupByCurrency(holdings: EnrichedHolding[]): CurrencyGroup[] {
       };
     })
     .sort((a, b) => b.totalValue - a.totalValue);
+}
+
+export type GrandTotal = {
+  currency: string;
+  totalValue: number;
+  totalCost: number;
+  totalPl: number;
+  totalPlPercent: number | null;
+  unconvertedCurrencies: string[];
+};
+
+/** Converts every currency group into `targetCurrency` and sums them, for an at-a-glance total. */
+export function convertGroupsToTotal(
+  groups: CurrencyGroup[],
+  targetCurrency: string,
+  rates: FxRates
+): GrandTotal {
+  let totalValue = 0;
+  let totalCost = 0;
+  const unconvertedCurrencies: string[] = [];
+
+  for (const group of groups) {
+    const value = convert(group.totalValue, group.currency, targetCurrency, rates);
+    const cost = convert(group.totalCost, group.currency, targetCurrency, rates);
+    if (value === null || cost === null) {
+      unconvertedCurrencies.push(group.currency);
+      continue;
+    }
+    totalValue += value;
+    totalCost += cost;
+  }
+
+  const totalPl = totalValue - totalCost;
+  const totalPlPercent = totalCost > 0 ? (totalPl / totalCost) * 100 : null;
+
+  return {
+    currency: targetCurrency,
+    totalValue,
+    totalCost,
+    totalPl,
+    totalPlPercent,
+    unconvertedCurrencies,
+  };
 }
